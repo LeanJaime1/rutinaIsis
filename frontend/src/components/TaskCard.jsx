@@ -12,6 +12,11 @@ function TaskCard({ tarea, onToggle, onEditar, onEliminar }) {
       label: 'Medicación',
       colorIcono: 'text-[#3D352E]/75',
     },
+    suplementos: {
+      Icono: IconoMedicacion,
+      label: 'Suplementos',
+      colorIcono: 'text-[#D4A373]',
+    },
     comida: {
       Icono: IconoComida,
       label: 'Comida',

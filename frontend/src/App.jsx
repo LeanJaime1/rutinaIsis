@@ -14,8 +14,14 @@ function App() {
   const [cargando, setCargando] = useState(true);
   const [mostrarLengua, setMostrarLengua] = useState(false);
   const [vistaActiva, setVistaActiva] = useState('hoy');
+  const [filtro, setFiltro] = useState('todas');
   const [modalAbierto, setModalAbierto] = useState(false);
   const [tareaEditando, setTareaEditando] = useState(null);
+  const [notificacion, setNotificacion] = useState({
+    visible: false,
+    texto: '',
+    tipo: 'agregar',
+  });
 
   useEffect(() => {
     const cargarTareas = async () => {
@@ -78,6 +84,20 @@ function App() {
     return () => clearTimeout(timer);
   }, [cargando]);
 
+  useEffect(() => {
+    if (!notificacion.visible) return;
+
+    const timer = setTimeout(() => {
+      setNotificacion((prev) => ({ ...prev, visible: false }));
+    }, 2500);
+
+    return () => clearTimeout(timer);
+  }, [notificacion.visible, notificacion.texto]);
+
+  const mostrarConfirmacion = (texto, tipo) => {
+    setNotificacion({ visible: true, texto, tipo });
+  };
+
   const toggleTarea = async (id) => {
     const tarea = tareas.find((t) => t.id === id);
     if (!tarea) return;
@@ -118,17 +138,21 @@ function App() {
   const guardarTarea = async (datosTarea) => {
     try {
       if (tareaEditando) {
-        await fetch(`${URL_BASE}/api/tareas/${tareaEditando.id}`, {
+        const res = await fetch(`${URL_BASE}/api/tareas/${tareaEditando.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(datosTarea),
         });
+        if (!res.ok) throw new Error('Error al editar');
+        mostrarConfirmacion('Tarea actualizada', 'editar');
       } else {
-        await fetch(`${URL_BASE}/api/tareas`, {
+        const res = await fetch(`${URL_BASE}/api/tareas`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(datosTarea),
         });
+        if (!res.ok) throw new Error('Error al agregar');
+        mostrarConfirmacion('Tarea agregada', 'agregar');
       }
       cerrarModal();
     } catch (error) {
@@ -140,12 +164,36 @@ function App() {
     if (!window.confirm('¿Seguro que querés eliminar esta tarea?')) return;
 
     try {
-      await fetch(`${URL_BASE}/api/tareas/${id}`, {
+      const res = await fetch(`${URL_BASE}/api/tareas/${id}`, {
         method: 'DELETE',
       });
+      if (!res.ok) throw new Error('Error al eliminar');
+      mostrarConfirmacion('Tarea eliminada', 'eliminar');
     } catch (error) {
       console.error('Error al eliminar tarea:', error);
     }
+  };
+
+  const totalTareas = tareas.length;
+  const tareasDadas = tareas.filter((t) => t.completado).length;
+  const tareasFaltantes = totalTareas - tareasDadas;
+
+  const porcentajeProgreso =
+    totalTareas > 0 ? Math.round((tareasDadas / totalTareas) * 100) : 0;
+  const circunferencia = 2 * Math.PI * 18;
+  const offsetProgreso =
+    circunferencia - (porcentajeProgreso / 100) * circunferencia;
+
+  const tareasFiltradas = tareas.filter((t) => {
+    if (filtro === 'pendientes') return !t.completado;
+    if (filtro === 'completadas') return t.completado;
+    return true;
+  });
+
+  const coloresNotificacion = {
+    agregar: 'bg-[#81B29A] text-white',
+    editar: 'bg-[#3D352E] text-[#FAF7F2]',
+    eliminar: 'bg-[#E07A5F] text-white',
   };
 
   if (cargando) {
@@ -187,29 +235,100 @@ function App() {
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#3D352E] pb-24">
       <div className="max-w-md mx-auto relative min-h-screen">
-        <header className="px-5 pt-6 pb-4 flex items-center gap-3">
-          <img
-            src={logoIsis}
-            alt="Logo Isis"
-            className="w-11 h-11 rounded-full object-cover border border-[#3D352E]/10 shadow-sm"
-          />
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">Rutina de Isis</h1>
-            <p className="text-xs text-[#3D352E]/65 mt-0.5">
-              Seguimiento diario en tiempo real
-            </p>
+        <header className="sticky top-0 z-20 bg-[#FAF7F2]/90 backdrop-blur-md px-5 pt-5 pb-3 flex items-center justify-between gap-3 border-b border-[#3D352E]/5">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src={logoIsis}
+              alt="Logo Isis"
+              className="w-11 h-11 rounded-full object-cover border border-[#3D352E]/10 shadow-sm shrink-0"
+            />
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold tracking-tight truncate">
+                Rutina de Isis
+              </h1>
+              <p className="text-[11px] text-[#3D352E]/65">
+                Seguimiento diario en tiempo real
+              </p>
+            </div>
+          </div>
+
+          <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
+            <svg className="w-12 h-12 -rotate-90" viewBox="0 0 44 44">
+              <circle
+                cx="22"
+                cy="22"
+                r="18"
+                fill="none"
+                stroke="#F2ECE1"
+                strokeWidth="4"
+              />
+              <circle
+                cx="22"
+                cy="22"
+                r="18"
+                fill="none"
+                stroke="#81B29A"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={circunferencia}
+                strokeDashoffset={offsetProgreso}
+                className="transition-all duration-500 ease-out"
+              />
+            </svg>
+            <span className="absolute text-[11px] font-bold text-[#3D352E]">
+              {tareasDadas}/{totalTareas}
+            </span>
           </div>
         </header>
 
-        <main className="px-5">
+        <div
+          className={`fixed top-20 left-0 right-0 z-30 flex justify-center px-5 pointer-events-none transition-all duration-300 ease-out ${
+            notificacion.visible
+              ? 'opacity-100 translate-y-0'
+              : 'opacity-0 -translate-y-3'
+          }`}
+        >
+          <div
+            className={`px-4 py-2 rounded-full shadow-lg text-xs font-semibold tracking-wide ${
+              coloresNotificacion[notificacion.tipo]
+            }`}
+          >
+            {notificacion.texto}
+          </div>
+        </div>
+
+        <main className="px-5 pt-4">
           {vistaActiva === 'hoy' && (
-            <TimelineList
-              tareas={tareas}
-              onToggleTarea={toggleTarea}
-              onAbrirModal={() => setModalAbierto(true)}
-              onEditarTarea={abrirModalEditar}
-              onEliminarTarea={eliminarTarea}
-            />
+            <>
+              <div className="flex gap-2 mb-4 bg-[#F2ECE1] p-1 rounded-full">
+                {[
+                  { id: 'todas', label: `Todas (${totalTareas})` },
+                  { id: 'pendientes', label: `Faltan (${tareasFaltantes})` },
+                  { id: 'completadas', label: `Dadas (${tareasDadas})` },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setFiltro(item.id)}
+                    className={`flex-1 py-1.5 px-2 rounded-full text-xs font-semibold transition-colors ${
+                      filtro === item.id
+                        ? 'bg-[#3D352E] text-[#FAF7F2] shadow-sm'
+                        : 'text-[#3D352E]/70 hover:text-[#3D352E]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <TimelineList
+                tareas={tareasFiltradas}
+                onToggleTarea={toggleTarea}
+                onAbrirModal={() => setModalAbierto(true)}
+                onEditarTarea={abrirModalEditar}
+                onEliminarTarea={eliminarTarea}
+              />
+            </>
           )}
 
           {vistaActiva === 'historial' && (

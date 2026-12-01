@@ -12,6 +12,7 @@ function AddTaskModal({ estaAbierto, onCerrar, onGuardarTarea, tareaAEditar }) {
   const categorias = [
     { id: 'gotas', label: 'Gotas', Icono: IconoGotas },
     { id: 'medicacion', label: 'Medicación', Icono: IconoMedicacion },
+    { id: 'suplementos', label: 'Suplementos', Icono: IconoMedicacion },
     { id: 'comida', label: 'Comida', Icono: IconoComida },
   ];
 
@@ -77,7 +78,7 @@ function AddTaskModal({ estaAbierto, onCerrar, onGuardarTarea, tareaAEditar }) {
             <label className="block text-xs font-semibold text-[#3D352E]/80 mb-1.5">
               Categoría
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {categorias.map(({ id, label, Icono }) => {
                 const seleccionada = categoria === id;
                 return (
@@ -85,7 +86,7 @@ function AddTaskModal({ estaAbierto, onCerrar, onGuardarTarea, tareaAEditar }) {
                     key={id}
                     type="button"
                     onClick={() => setCategoria(id)}
-                    className={`py-2.5 px-2 rounded-2xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                    className={`py-2.5 px-3 rounded-2xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
                       seleccionada
                         ? 'bg-[#E07A5F] text-white shadow-sm'
                         : 'bg-[#F2ECE1] text-[#3D352E]/80'

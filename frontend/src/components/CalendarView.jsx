@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 
+const URL_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
 const DIAS_SEMANA = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -14,15 +16,30 @@ function CalendarView() {
   const [fechaSeleccionada, setFechaSeleccionada] = useState(
     formatearFecha(hoy)
   );
-  const [eventos, setEventos] = useState(() => {
-    const guardados = localStorage.getItem('isis_calendario_eventos');
-    return guardados ? JSON.parse(guardados) : {};
-  });
+  const [eventos, setEventos] = useState({});
   const [nuevoEvento, setNuevoEvento] = useState('');
 
   useEffect(() => {
-    localStorage.setItem('isis_calendario_eventos', JSON.stringify(eventos));
-  }, [eventos]);
+    const cargarEventos = async () => {
+      try {
+        const res = await fetch(`${URL_BASE}/api/eventos`);
+        if (!res.ok) throw new Error('Error al cargar eventos');
+        const data = await res.json();
+
+        const agrupados = data.reduce((acc, ev) => {
+          if (!acc[ev.fecha]) acc[ev.fecha] = [];
+          acc[ev.fecha].push({ id: ev.id, texto: ev.texto });
+          return acc;
+        }, {});
+
+        setEventos(agrupados);
+      } catch (error) {
+        console.error('Error al cargar eventos:', error);
+      }
+    };
+
+    cargarEventos();
+  }, []);
 
   function formatearFecha(fecha) {
     const y = fecha.getFullYear();
@@ -42,36 +59,58 @@ function CalendarView() {
     setMesActual(new Date(anio, mes + delta, 1));
   };
 
-  const agregarEvento = (e) => {
+  const agregarEvento = async (e) => {
     e.preventDefault();
     const texto = nuevoEvento.trim();
     if (!texto) return;
 
-    setEventos((prev) => {
-      const listaActual = prev[fechaSeleccionada] || [];
-      return {
-        ...prev,
-        [fechaSeleccionada]: [
-          ...listaActual,
-          { id: Date.now(), texto },
-        ],
-      };
-    });
-    setNuevoEvento('');
+    try {
+      const res = await fetch(`${URL_BASE}/api/eventos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fecha: fechaSeleccionada, texto }),
+      });
+      if (!res.ok) throw new Error('Error al guardar evento');
+
+      const creado = await res.json();
+
+      setEventos((prev) => {
+        const listaActual = prev[fechaSeleccionada] || [];
+        return {
+          ...prev,
+          [fechaSeleccionada]: [
+            ...listaActual,
+            { id: creado.id, texto: creado.texto },
+          ],
+        };
+      });
+      setNuevoEvento('');
+    } catch (error) {
+      console.error('Error al agregar evento:', error);
+    }
   };
 
-  const eliminarEvento = (id) => {
-    setEventos((prev) => {
-      const listaActual = prev[fechaSeleccionada] || [];
-      const filtrados = listaActual.filter((ev) => ev.id !== id);
-      const copia = { ...prev };
-      if (filtrados.length === 0) {
-        delete copia[fechaSeleccionada];
-      } else {
-        copia[fechaSeleccionada] = filtrados;
-      }
-      return copia;
-    });
+  const eliminarEvento = async (id) => {
+    try {
+      const res = await fetch(`${URL_BASE}/api/eventos/${id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) throw new Error('Error al eliminar evento');
+
+      setEventos((prev) => {
+        const listaActual = prev[fechaSeleccionada] || [];
+        const filtrados = listaActual.filter((ev) => ev.id !== id);
+        const copia = { ...prev };
+        if (filtrados.length === 0) {
+          delete copia[fechaSeleccionada];
+        } else {
+          copia[fechaSeleccionada] = filtrados;
+        }
+        return copia;
+      });
+    } catch (error) {
+      console.error('Error al eliminar evento:', error);
+    }
   };
 
   const eventosDelDia = eventos[fechaSeleccionada] || [];

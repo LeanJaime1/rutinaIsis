@@ -10,6 +10,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['pwa-192x192.png', 'pwa-512x512.png'],
+      workbox: {
+        importScripts: ['/sw-push.js'],
+      },
       manifest: {
         name: 'Rutina de Isis',
         short_name: 'Isis',

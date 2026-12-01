@@ -5,6 +5,7 @@ import logoIsisLengua from './assets/logo-isis-lengua.jpg';
 import TimelineList from './components/TimelineList';
 import AddTaskModal from './components/AddTaskModal';
 import BottomNav from './components/BottomNav';
+import CalendarView from './components/CalendarView';
 
 const URL_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const socket = io(URL_BASE);
@@ -247,7 +248,7 @@ function App() {
                 Rutina de Isis
               </h1>
               <p className="text-[11px] text-[#3D352E]/65">
-                Seguimiento diario en tiempo real
+                Seguimiento diario
               </p>
             </div>
           </div>
@@ -337,11 +338,7 @@ function App() {
             </div>
           )}
 
-          {vistaActiva === 'calendario' && (
-            <div className="p-6 rounded-2xl bg-[#F2ECE1] text-center text-sm text-[#3D352E]/70">
-              Calendario próximamente.
-            </div>
-          )}
+          {vistaActiva === 'calendario' && <CalendarView />}
         </main>
 
         {vistaActiva === 'hoy' && (

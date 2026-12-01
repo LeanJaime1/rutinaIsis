@@ -5,8 +5,10 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import pg from 'pg';
 import { createRequire } from 'module';
+
 const require = createRequire(import.meta.url);
 const webpush = require('web-push');
+
 const { Pool } = pg;
 
 const allowedOrigins = [
@@ -46,7 +48,6 @@ const pool = new Pool({
   },
 });
 
-// Crear tablas adicionales si no existen
 const inicializarTablas = async () => {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS suscripciones (
@@ -67,12 +68,23 @@ const inicializarTablas = async () => {
   `);
 };
 
-// Función auxiliar para enviar notificaciones a todos los dispositivos
-const enviarPushATodos = async (titulo, cuerpo) => {
+const obtenerImagenPorCategoria = (categoria) => {
+  if (!categoria) return '/pwa-192x192.png';
+  const cat = categoria.toLowerCase();
+  if (cat.includes('comida')) return '/isis-comida.jpg';
+  if (cat.includes('gota')) return '/isis-gotas.jpg';
+  if (cat.includes('medicamento')) return '/isis-medicamentos.jpg';
+  if (cat.includes('suplemento')) return '/isis-suplementos.jpg';
+  return '/pwa-192x192.png';
+};
+
+const enviarPushATodos = async (titulo, cuerpo, imagen = '/pwa-192x192.png') => {
   const { rows: suscripciones } = await pool.query('SELECT * FROM suscripciones');
   const payload = JSON.stringify({
     title: titulo,
     body: cuerpo,
+    icon: imagen,
+    image: imagen !== '/pwa-192x192.png' ? imagen : undefined,
     url: '/',
   });
 
@@ -80,7 +92,6 @@ const enviarPushATodos = async (titulo, cuerpo) => {
     try {
       await webpush.sendNotification(sub.datos, payload);
     } catch (error) {
-      // Si el dispositivo desinstaló la app o revocó el permiso (410 / 404), lo borramos
       if (error.statusCode === 410 || error.statusCode === 404) {
         await pool.query('DELETE FROM suscripciones WHERE id = $1', [sub.id]);
       } else {
@@ -256,11 +267,10 @@ app.delete('/api/eventos/:id', async (req, res) => {
   }
 });
 
-// --- RUTA DE CHEQUEO DE HORARIOS (PARA CRON-JOB.ORG CADA 1 MINUTO) ---
+// --- RUTA DE CHEQUEO DE HORARIOS ---
 
 app.get('/api/chequear-notificaciones', async (req, res) => {
   try {
-    // Hora actual en Argentina
     const ahora = new Date(
       new Date().toLocaleString('en-US', { timeZone: 'America/Argentina/Buenos_Aires' })
     );
@@ -274,7 +284,6 @@ app.get('/api/chequear-notificaciones', async (req, res) => {
       en10Min.getMinutes()
     ).padStart(2, '0')}`;
 
-    // 1. Chequear tareas pendientes
     const { rows: tareas } = await pool.query(
       'SELECT * FROM tareas WHERE completado = false'
     );
@@ -282,22 +291,25 @@ app.get('/api/chequear-notificaciones', async (req, res) => {
     let avisosEnviados = 0;
 
     for (const tarea of tareas) {
+      const imagen = obtenerImagenPorCategoria(tarea.categoria);
+
       if (tarea.hora === horaEn10Min) {
         await enviarPushATodos(
           'Rutina de Isis',
-          `En 10 minutos le toca ${tarea.titulo} a Isis`
+          `En 10 minutos le toca ${tarea.titulo} a Isis`,
+          imagen
         );
         avisosEnviados++;
       } else if (tarea.hora === horaActual) {
         await enviarPushATodos(
           'Rutina de Isis',
-          `Le toca ${tarea.titulo} a Isis`
+          `Le toca ${tarea.titulo} a Isis`,
+          imagen
         );
         avisosEnviados++;
       }
     }
 
-    // 2. Chequear turnos médicos del calendario (avisa 1 día antes a las 09:00)
     if (horaActual === '09:00') {
       const manana = new Date(ahora);
       manana.setDate(manana.getDate() + 1);

@@ -2,10 +2,13 @@ self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {};
 
   const titulo = data.title || 'Rutina de Isis';
+  const icono = data.icon || '/pwa-192x192.png';
+
   const opciones = {
     body: data.body || 'Tenés un recordatorio pendiente',
-    icon: '/pwa-192x192.png',
-    badge: '/pwa-192x192.png',
+    icon: icono,
+    badge: '/pwa-48x48.png',
+    image: data.image || undefined,
     vibrate: [200, 100, 200],
     data: {
       url: data.url || '/',

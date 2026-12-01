@@ -4,6 +4,7 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import pg from 'pg';
+import webpush from 'web-push';
 
 const { Pool } = pg;
 
@@ -27,6 +28,15 @@ app.use(
 );
 app.use(express.json());
 
+// Configuración de Web Push (VAPID)
+if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+  webpush.setVapidDetails(
+    process.env.VAPID_EMAIL || 'mailto:admin@rutinaisis.com',
+    process.env.VAPID_PUBLIC_KEY,
+    process.env.VAPID_PRIVATE_KEY
+  );
+}
+
 // Conexión a PostgreSQL en Supabase
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -35,7 +45,52 @@ const pool = new Pool({
   },
 });
 
-// Ruta GET para traer las tareas ordenadas por hora
+// Crear tablas adicionales si no existen
+const inicializarTablas = async () => {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS suscripciones (
+      id SERIAL PRIMARY KEY,
+      endpoint TEXT UNIQUE NOT NULL,
+      datos JSONB NOT NULL,
+      creado_en TIMESTAMP DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS eventos_calendario (
+      id SERIAL PRIMARY KEY,
+      fecha VARCHAR(10) NOT NULL,
+      texto TEXT NOT NULL,
+      creado_en TIMESTAMP DEFAULT NOW()
+    );
+  `);
+};
+
+// Función auxiliar para enviar notificaciones a todos los dispositivos
+const enviarPushATodos = async (titulo, cuerpo) => {
+  const { rows: suscripciones } = await pool.query('SELECT * FROM suscripciones');
+  const payload = JSON.stringify({
+    title: titulo,
+    body: cuerpo,
+    url: '/',
+  });
+
+  for (const sub of suscripciones) {
+    try {
+      await webpush.sendNotification(sub.datos, payload);
+    } catch (error) {
+      // Si el dispositivo desinstaló la app o revocó el permiso (410 / 404), lo borramos
+      if (error.statusCode === 410 || error.statusCode === 404) {
+        await pool.query('DELETE FROM suscripciones WHERE id = $1', [sub.id]);
+      } else {
+        console.error('Error enviando push:', error.message);
+      }
+    }
+  }
+};
+
+// --- RUTAS DE TAREAS ---
+
 app.get('/api/tareas', async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM tareas ORDER BY hora ASC');
@@ -46,7 +101,6 @@ app.get('/api/tareas', async (req, res) => {
   }
 });
 
-// Ruta POST para crear una nueva tarea
 app.post('/api/tareas', async (req, res) => {
   const { hora, titulo, categoria, detalle } = req.body;
 
@@ -57,8 +111,6 @@ app.post('/api/tareas', async (req, res) => {
     );
 
     const nuevaTarea = result.rows[0];
-
-    // Avisamos a todos los dispositivos conectados
     io.emit('tarea_agregada', nuevaTarea);
 
     res.status(201).json(nuevaTarea);
@@ -68,7 +120,6 @@ app.post('/api/tareas', async (req, res) => {
   }
 });
 
-// Ruta PATCH para tildar o destildar una tarea
 app.patch('/api/tareas/:id', async (req, res) => {
   const { id } = req.params;
   const { completado, horaCompletado } = req.body;
@@ -84,8 +135,6 @@ app.patch('/api/tareas/:id', async (req, res) => {
     }
 
     const tareaActualizada = result.rows[0];
-
-    // Avisamos a todos los dispositivos conectados
     io.emit('tarea_actualizada', tareaActualizada);
 
     res.json(tareaActualizada);
@@ -95,7 +144,6 @@ app.patch('/api/tareas/:id', async (req, res) => {
   }
 });
 
-// Ruta PUT para editar los datos de una tarea
 app.put('/api/tareas/:id', async (req, res) => {
   const { id } = req.params;
   const { hora, titulo, categoria, detalle } = req.body;
@@ -120,7 +168,6 @@ app.put('/api/tareas/:id', async (req, res) => {
   }
 });
 
-// Ruta DELETE para eliminar una tarea
 app.delete('/api/tareas/:id', async (req, res) => {
   const { id } = req.params;
 
@@ -143,6 +190,141 @@ app.delete('/api/tareas/:id', async (req, res) => {
   }
 });
 
+// --- RUTAS DE SUSCRIPCIONES PUSH ---
+
+app.post('/api/suscripciones', async (req, res) => {
+  const suscripcion = req.body;
+
+  if (!suscripcion || !suscripcion.endpoint) {
+    return res.status(400).json({ error: 'Suscripción inválida' });
+  }
+
+  try {
+    await pool.query(
+      `INSERT INTO suscripciones (endpoint, datos)
+       VALUES ($1, $2)
+       ON CONFLICT (endpoint) DO UPDATE SET datos = EXCLUDED.datos`,
+      [suscripcion.endpoint, JSON.stringify(suscripcion)]
+    );
+
+    res.status(201).json({ message: 'Suscripción guardada' });
+  } catch (error) {
+    console.error('Error guardando suscripción:', error);
+    res.status(500).json({ error: 'Error al guardar suscripción' });
+  }
+});
+
+// --- RUTAS DEL CALENDARIO (TURNOS MÉDICOS) ---
+
+app.get('/api/eventos', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM eventos_calendario ORDER BY id ASC');
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error al obtener eventos:', error);
+    res.status(500).json({ error: 'Error al obtener eventos' });
+  }
+});
+
+app.post('/api/eventos', async (req, res) => {
+  const { fecha, texto } = req.body;
+  if (!fecha || !texto) {
+    return res.status(400).json({ error: 'Falta fecha o texto' });
+  }
+
+  try {
+    const result = await pool.query(
+      'INSERT INTO eventos_calendario (fecha, texto) VALUES ($1, $2) RETURNING *',
+      [fecha, texto]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    console.error('Error al guardar evento:', error);
+    res.status(500).json({ error: 'Error al guardar evento' });
+  }
+});
+
+app.delete('/api/eventos/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    await pool.query('DELETE FROM eventos_calendario WHERE id = $1', [id]);
+    res.json({ message: 'Evento eliminado' });
+  } catch (error) {
+    console.error('Error al eliminar evento:', error);
+    res.status(500).json({ error: 'Error al eliminar evento' });
+  }
+});
+
+// --- RUTA DE CHEQUEO DE HORARIOS (PARA CRON-JOB.ORG CADA 1 MINUTO) ---
+
+app.get('/api/chequear-notificaciones', async (req, res) => {
+  try {
+    // Hora actual en Argentina
+    const ahora = new Date(
+      new Date().toLocaleString('en-US', { timeZone: 'America/Argentina/Buenos_Aires' })
+    );
+
+    const horaActual = `${String(ahora.getHours()).padStart(2, '0')}:${String(
+      ahora.getMinutes()
+    ).padStart(2, '0')}`;
+
+    const en10Min = new Date(ahora.getTime() + 10 * 60000);
+    const horaEn10Min = `${String(en10Min.getHours()).padStart(2, '0')}:${String(
+      en10Min.getMinutes()
+    ).padStart(2, '0')}`;
+
+    // 1. Chequear tareas pendientes
+    const { rows: tareas } = await pool.query(
+      'SELECT * FROM tareas WHERE completado = false'
+    );
+
+    let avisosEnviados = 0;
+
+    for (const tarea of tareas) {
+      if (tarea.hora === horaEn10Min) {
+        await enviarPushATodos(
+          'Rutina de Isis',
+          `En 10 minutos le toca ${tarea.titulo} a Isis`
+        );
+        avisosEnviados++;
+      } else if (tarea.hora === horaActual) {
+        await enviarPushATodos(
+          'Rutina de Isis',
+          `Le toca ${tarea.titulo} a Isis`
+        );
+        avisosEnviados++;
+      }
+    }
+
+    // 2. Chequear turnos médicos del calendario (avisa 1 día antes a las 09:00)
+    if (horaActual === '09:00') {
+      const manana = new Date(ahora);
+      manana.setDate(manana.getDate() + 1);
+      const fechaManana = `${manana.getFullYear()}-${String(
+        manana.getMonth() + 1
+      ).padStart(2, '0')}-${String(manana.getDate()).padStart(2, '0')}`;
+
+      const { rows: eventosManana } = await pool.query(
+        'SELECT * FROM eventos_calendario WHERE fecha = $1',
+        [fechaManana]
+      );
+
+      for (const ev of eventosManana) {
+        await enviarPushATodos(
+          'Recordatorio para mañana',
+          `Mañana Isis tiene: ${ev.texto}`
+        );
+        avisosEnviados++;
+      }
+    }
+
+    res.json({ ok: true, horaActual, avisosEnviados });
+  } catch (error) {
+    console.error('Error chequeando notificaciones:', error);
+    res.status(500).json({ error: 'Error al chequear notificaciones' });
+  }
+});
+
 // Canal de tiempo real con Socket.io
 io.on('connection', (socket) => {
   console.log('Dispositivo conectado:', socket.id);
@@ -158,7 +340,8 @@ httpServer.listen(PORT, async () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
   try {
     await pool.query('SELECT 1');
-    console.log('Conectado a PostgreSQL en Supabase');
+    await inicializarTablas();
+    console.log('Conectado a PostgreSQL en Supabase y tablas listas');
   } catch (error) {
     console.error('Error conectando a Supabase:', error.message);
   }

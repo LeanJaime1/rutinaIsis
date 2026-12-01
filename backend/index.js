@@ -4,8 +4,9 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import pg from 'pg';
-import webpush from 'web-push';
-
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const webpush = require('web-push');
 const { Pool } = pg;
 
 const allowedOrigins = [

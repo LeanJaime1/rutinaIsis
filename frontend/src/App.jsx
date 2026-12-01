@@ -1,93 +1,83 @@
 import { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
-import SplashScreen from './components/SplashScreen';
-import Header from './components/Header';
-import FilterBar from './components/FilterBar';
 import TimelineList from './components/TimelineList';
 import AddTaskModal from './components/AddTaskModal';
 import BottomNav from './components/BottomNav';
-import HistoryView from './components/HistoryView';
-import CalendarView from './components/CalendarView';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const socket = io(API_URL);
-
-const normalizarTarea = (t) => ({
-  ...t,
-  horaCompletado: t.hora_completado ?? t.horaCompletado ?? null,
-});
+const URL_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const socket = io(URL_BASE);
 
 function App() {
-  const [mostrarSplash, setMostrarSplash] = useState(true);
   const [tareas, setTareas] = useState([]);
-  const [filtroActivo, setFiltroActivo] = useState('todas');
-  const [modalAbierto, setModalAbierto] = useState(false);
   const [vistaActiva, setVistaActiva] = useState('hoy');
+  const [modalAbierto, setModalAbierto] = useState(false);
+  const [tareaEditando, setTareaEditando] = useState(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setMostrarSplash(false);
-    }, 1500);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Cargar tareas iniciales desde PostgreSQL y escuchar cambios en tiempo real
-  useEffect(() => {
-    fetch(`${API_URL}/api/tareas`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setTareas(data.map(normalizarTarea));
-        }
-      })
-      .catch((err) => console.error('Error al cargar tareas:', err));
-
-    const handleTareaAgregada = (nuevaTarea) => {
-      const normalizada = normalizarTarea(nuevaTarea);
-      setTareas((prev) => {
-        if (prev.some((t) => t.id === normalizada.id)) return prev;
-        return [...prev, normalizada].sort((a, b) =>
-          a.hora.localeCompare(b.hora)
-        );
-      });
+    const cargarTareas = async () => {
+      try {
+        const res = await fetch(`${URL_BASE}/api/tareas`);
+        const data = await res.json();
+        setTareas(data);
+      } catch (error) {
+        console.error('Error al cargar tareas:', error);
+      }
     };
 
-    const handleTareaActualizada = (tareaActualizada) => {
-      const normalizada = normalizarTarea(tareaActualizada);
+    cargarTareas();
+
+    socket.on('tarea_agregada', (nuevaTarea) => {
       setTareas((prev) =>
-        prev.map((t) => (t.id === normalizada.id ? normalizada : t))
+        [...prev, nuevaTarea].sort((a, b) => a.hora.localeCompare(b.hora))
       );
-    };
+    });
 
-    socket.on('tarea_agregada', handleTareaAgregada);
-    socket.on('tarea_actualizada', handleTareaActualizada);
+    socket.on('tarea_actualizada', (tareaActualizada) => {
+      setTareas((prev) =>
+        prev.map((t) => (t.id === tareaActualizada.id ? tareaActualizada : t))
+      );
+    });
+
+    socket.on('tarea_editada', (tareaEditada) => {
+      setTareas((prev) =>
+        prev
+          .map((t) => (t.id === tareaEditada.id ? tareaEditada : t))
+          .sort((a, b) => a.hora.localeCompare(b.hora))
+      );
+    });
+
+    socket.on('tarea_eliminada', ({ id }) => {
+      setTareas((prev) => prev.filter((t) => t.id !== id));
+    });
 
     return () => {
-      socket.off('tarea_agregada', handleTareaAgregada);
-      socket.off('tarea_actualizada', handleTareaActualizada);
+      socket.off('tarea_agregada');
+      socket.off('tarea_actualizada');
+      socket.off('tarea_editada');
+      socket.off('tarea_eliminada');
     };
   }, []);
 
   const toggleTarea = async (id) => {
-    const tareaActual = tareas.find((t) => t.id === id);
-    if (!tareaActual) return;
+    const tarea = tareas.find((t) => t.id === id);
+    if (!tarea) return;
 
-    const nuevoEstado = !tareaActual.completado;
-    const horaActual = new Date().toLocaleTimeString('es-AR', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-    const horaCompletado = nuevoEstado ? horaActual : null;
+    const nuevoEstado = !tarea.completado;
+    const horaActual = nuevoEstado
+      ? new Date().toLocaleTimeString('es-AR', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        })
+      : null;
 
     try {
-      await fetch(`${API_URL}/api/tareas/${id}`, {
+      await fetch(`${URL_BASE}/api/tareas/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           completado: nuevoEstado,
-          horaCompletado,
+          horaCompletado: horaActual,
         }),
       });
     } catch (error) {
@@ -95,58 +85,80 @@ function App() {
     }
   };
 
-  const agregarTarea = async (nuevaTarea) => {
-    try {
-      const res = await fetch(`${API_URL}/api/tareas`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(nuevaTarea),
-      });
+  const abrirModalEditar = (tarea) => {
+    setTareaEditando(tarea);
+    setModalAbierto(true);
+  };
 
-      if (res.ok) {
-        setModalAbierto(false);
+  const cerrarModal = () => {
+    setModalAbierto(false);
+    setTareaEditando(null);
+  };
+
+  const guardarTarea = async (datosTarea) => {
+    try {
+      if (tareaEditando) {
+        await fetch(`${URL_BASE}/api/tareas/${tareaEditando.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(datosTarea),
+        });
+      } else {
+        await fetch(`${URL_BASE}/api/tareas`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(datosTarea),
+        });
       }
+      cerrarModal();
     } catch (error) {
-      console.error('Error al agregar tarea:', error);
+      console.error('Error al guardar tarea:', error);
     }
   };
 
-  const tareasCompletadas = tareas.filter((t) => t.completado).length;
+  const eliminarTarea = async (id) => {
+    if (!window.confirm('¿Seguro que querés eliminar esta tarea?')) return;
 
-  const tareasFiltradas = tareas.filter((tarea) => {
-    if (filtroActivo === 'todas') return true;
-    if (filtroActivo === 'pendientes') return !tarea.completado;
-    return tarea.categoria === filtroActivo;
-  });
-
-  if (mostrarSplash) {
-    return <SplashScreen />;
-  }
+    try {
+      await fetch(`${URL_BASE}/api/tareas/${id}`, {
+        method: 'DELETE',
+      });
+    } catch (error) {
+      console.error('Error al eliminar tarea:', error);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-[#3D352E] pb-24 max-w-md mx-auto relative shadow-sm">
-      <Header
-        totalTareas={tareas.length}
-        tareasCompletadas={tareasCompletadas}
-      />
+    <div className="min-h-screen bg-[#FAF7F2] text-[#3D352E] pb-24">
+      <header className="px-5 pt-6 pb-4">
+        <h1 className="text-2xl font-bold tracking-tight">Rutina de Isis</h1>
+        <p className="text-xs text-[#3D352E]/65 mt-0.5">
+          Seguimiento diario en tiempo real
+        </p>
+      </header>
 
-      {vistaActiva === 'hoy' && (
-        <main className="px-4">
-          <FilterBar
-            filtroActivo={filtroActivo}
-            onCambiarFiltro={setFiltroActivo}
-          />
+      <main className="px-5">
+        {vistaActiva === 'hoy' && (
           <TimelineList
-            tareas={tareasFiltradas}
+            tareas={tareas}
             onToggleTarea={toggleTarea}
-            onAbrirModal={() => setModalAbierto(true)}
+            onEditarTarea={abrirModalEditar}
+            onEliminarTarea={eliminarTarea}
           />
-        </main>
-      )}
+        )}
 
-      {vistaActiva === 'historial' && <HistoryView />}
+        {vistaActiva === 'historial' && (
+          <div className="p-6 rounded-2xl bg-[#F2ECE1] text-center text-sm text-[#3D352E]/70">
+            Historial próximamente.
+          </div>
+        )}
 
-      {vistaActiva === 'calendario' && <CalendarView />}
+        {vistaActiva === 'calendario' && (
+          <div className="p-6 rounded-2xl bg-[#F2ECE1] text-center text-sm text-[#3D352E]/70">
+            Calendario próximamente.
+          </div>
+        )}
+      </main>
 
       {vistaActiva === 'hoy' && (
         <button
@@ -159,15 +171,14 @@ function App() {
       )}
 
       <AddTaskModal
+        key={tareaEditando ? tareaEditando.id : modalAbierto ? 'nueva' : 'cerrado'}
         estaAbierto={modalAbierto}
-        onCerrar={() => setModalAbierto(false)}
-        onAgregarTarea={agregarTarea}
+        onCerrar={cerrarModal}
+        onGuardarTarea={guardarTarea}
+        tareaAEditar={tareaEditando}
       />
 
-      <BottomNav
-        vistaActiva={vistaActiva}
-        onCambiarVista={setVistaActiva}
-      />
+      <BottomNav vistaActiva={vistaActiva} onCambiarVista={setVistaActiva} />
     </div>
   );
 }

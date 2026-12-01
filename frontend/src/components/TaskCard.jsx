@@ -1,6 +1,6 @@
 import { IconoGotas, IconoMedicacion, IconoComida } from './Icons';
 
-function TaskCard({ tarea, onToggle }) {
+function TaskCard({ tarea, onToggle, onEditar, onEliminar }) {
   const categoriasConfig = {
     gotas: {
       Icono: IconoGotas,
@@ -75,6 +75,24 @@ function TaskCard({ tarea, onToggle }) {
                 {tarea.detalle}
               </p>
             )}
+
+            <div className="flex items-center gap-3 mt-3 pt-2 border-t border-[#3D352E]/10">
+              <button
+                type="button"
+                onClick={onEditar}
+                className="text-xs font-medium text-[#3D352E]/65 hover:text-[#3D352E] active:scale-95 transition-transform"
+              >
+                Editar
+              </button>
+              <span className="text-[#3D352E]/20">•</span>
+              <button
+                type="button"
+                onClick={onEliminar}
+                className="text-xs font-medium text-[#E07A5F]/85 hover:text-[#E07A5F] active:scale-95 transition-transform"
+              >
+                Eliminar
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-col items-center shrink-0">

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { IconoGotas, IconoMedicacion, IconoComida } from './Icons';
 
-function AddTaskModal({ estaAbierto, onCerrar, onAgregarTarea }) {
-  const [hora, setHora] = useState('09:00');
-  const [titulo, setTitulo] = useState('');
-  const [categoria, setCategoria] = useState('gotas');
-  const [detalle, setDetalle] = useState('');
+function AddTaskModal({ estaAbierto, onCerrar, onGuardarTarea, tareaAEditar }) {
+  const [hora, setHora] = useState(tareaAEditar?.hora || '09:00');
+  const [titulo, setTitulo] = useState(tareaAEditar?.titulo || '');
+  const [categoria, setCategoria] = useState(tareaAEditar?.categoria || 'gotas');
+  const [detalle, setDetalle] = useState(tareaAEditar?.detalle || '');
 
   if (!estaAbierto) return null;
 
@@ -19,17 +19,12 @@ function AddTaskModal({ estaAbierto, onCerrar, onAgregarTarea }) {
     e.preventDefault();
     if (!titulo.trim() || !hora) return;
 
-    onAgregarTarea({
+    onGuardarTarea({
       hora,
       titulo: titulo.trim(),
       categoria,
       detalle: detalle.trim(),
     });
-
-    setHora('09:00');
-    setTitulo('');
-    setCategoria('gotas');
-    setDetalle('');
   };
 
   return (
@@ -43,7 +38,9 @@ function AddTaskModal({ estaAbierto, onCerrar, onAgregarTarea }) {
       >
         <div className="w-10 h-1 bg-[#3D352E]/20 rounded-full mx-auto mb-5" />
 
-        <h2 className="text-xl font-bold text-[#3D352E]">Nueva tarea</h2>
+        <h2 className="text-xl font-bold text-[#3D352E]">
+          {tareaAEditar ? 'Editar tarea' : 'Nueva tarea'}
+        </h2>
         <p className="text-xs text-[#3D352E]/65 mt-0.5">
           Se repetirá todos los días en la rutina de Isis.
         </p>
@@ -127,7 +124,7 @@ function AddTaskModal({ estaAbierto, onCerrar, onAgregarTarea }) {
               type="submit"
               className="flex-1 py-3 rounded-full bg-[#E07A5F] text-white text-sm font-semibold shadow-sm active:scale-95 transition-transform"
             >
-              Guardar tarea
+              {tareaAEditar ? 'Guardar cambios' : 'Guardar tarea'}
             </button>
           </div>
         </form>

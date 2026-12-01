@@ -1,6 +1,12 @@
 import TaskCard from './TaskCard';
 
-function TimelineList({ tareas, onToggleTarea, onAbrirModal }) {
+function TimelineList({
+  tareas,
+  onToggleTarea,
+  onAbrirModal,
+  onEditarTarea,
+  onEliminarTarea,
+}) {
   if (tareas.length === 0) {
     return (
       <div className="py-12 px-4 text-center flex flex-col items-center">
@@ -27,6 +33,8 @@ function TimelineList({ tareas, onToggleTarea, onAbrirModal }) {
           key={tarea.id}
           tarea={tarea}
           onToggle={() => onToggleTarea(tarea.id)}
+          onEditar={() => onEditarTarea(tarea)}
+          onEliminar={() => onEliminarTarea(tarea.id)}
         />
       ))}
     </div>

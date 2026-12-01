@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
+import logoIsis from './assets/logo-isis.png';
 import TimelineList from './components/TimelineList';
 import AddTaskModal from './components/AddTaskModal';
 import BottomNav from './components/BottomNav';
@@ -9,6 +10,7 @@ const socket = io(URL_BASE);
 
 function App() {
   const [tareas, setTareas] = useState([]);
+  const [cargando, setCargando] = useState(true);
   const [vistaActiva, setVistaActiva] = useState('hoy');
   const [modalAbierto, setModalAbierto] = useState(false);
   const [tareaEditando, setTareaEditando] = useState(null);
@@ -21,6 +23,8 @@ function App() {
         setTareas(data);
       } catch (error) {
         console.error('Error al cargar tareas:', error);
+      } finally {
+        setCargando(false);
       }
     };
 
@@ -128,57 +132,87 @@ function App() {
     }
   };
 
+  if (cargando) {
+    return (
+      <div className="min-h-screen bg-[#FAF7F2] flex flex-col items-center justify-center p-6 text-center">
+        <img
+          src={logoIsis}
+          alt="Logo Rutina de Isis"
+          className="w-24 h-24 rounded-full object-cover shadow-md animate-pulse"
+        />
+        <h2 className="mt-4 text-xl font-bold text-[#3D352E]">
+          Rutina de Isis
+        </h2>
+        <p className="mt-1 text-xs text-[#3D352E]/60">
+          Cargando tareas...
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#3D352E] pb-24">
-      <header className="px-5 pt-6 pb-4">
-        <h1 className="text-2xl font-bold tracking-tight">Rutina de Isis</h1>
-        <p className="text-xs text-[#3D352E]/65 mt-0.5">
-          Seguimiento diario en tiempo real
-        </p>
-      </header>
-
-      <main className="px-5">
-        {vistaActiva === 'hoy' && (
-          <TimelineList
-            tareas={tareas}
-            onToggleTarea={toggleTarea}
-            onEditarTarea={abrirModalEditar}
-            onEliminarTarea={eliminarTarea}
+      <div className="max-w-md mx-auto relative min-h-screen">
+        <header className="px-5 pt-6 pb-4 flex items-center gap-3">
+          <img
+            src={logoIsis}
+            alt="Logo Isis"
+            className="w-11 h-11 rounded-full object-cover border border-[#3D352E]/10 shadow-sm"
           />
-        )}
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Rutina de Isis</h1>
+            <p className="text-xs text-[#3D352E]/65 mt-0.5">
+              Seguimiento diario en tiempo real
+            </p>
+          </div>
+        </header>
 
-        {vistaActiva === 'historial' && (
-          <div className="p-6 rounded-2xl bg-[#F2ECE1] text-center text-sm text-[#3D352E]/70">
-            Historial próximamente.
+        <main className="px-5">
+          {vistaActiva === 'hoy' && (
+            <TimelineList
+              tareas={tareas}
+              onToggleTarea={toggleTarea}
+              onAbrirModal={() => setModalAbierto(true)}
+              onEditarTarea={abrirModalEditar}
+              onEliminarTarea={eliminarTarea}
+            />
+          )}
+
+          {vistaActiva === 'historial' && (
+            <div className="p-6 rounded-2xl bg-[#F2ECE1] text-center text-sm text-[#3D352E]/70">
+              Historial próximamente.
+            </div>
+          )}
+
+          {vistaActiva === 'calendario' && (
+            <div className="p-6 rounded-2xl bg-[#F2ECE1] text-center text-sm text-[#3D352E]/70">
+              Calendario próximamente.
+            </div>
+          )}
+        </main>
+
+        {vistaActiva === 'hoy' && (
+          <div className="fixed bottom-20 left-0 right-0 max-w-md mx-auto pointer-events-none z-20 px-5 flex justify-end">
+            <button
+              onClick={() => setModalAbierto(true)}
+              aria-label="Agregar nueva tarea"
+              className="pointer-events-auto w-14 h-14 rounded-full bg-[#E07A5F] text-white text-3xl flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+            >
+              +
+            </button>
           </div>
         )}
 
-        {vistaActiva === 'calendario' && (
-          <div className="p-6 rounded-2xl bg-[#F2ECE1] text-center text-sm text-[#3D352E]/70">
-            Calendario próximamente.
-          </div>
-        )}
-      </main>
+        <AddTaskModal
+          key={tareaEditando ? tareaEditando.id : modalAbierto ? 'nueva' : 'cerrado'}
+          estaAbierto={modalAbierto}
+          onCerrar={cerrarModal}
+          onGuardarTarea={guardarTarea}
+          tareaAEditar={tareaEditando}
+        />
 
-      {vistaActiva === 'hoy' && (
-        <button
-          onClick={() => setModalAbierto(true)}
-          aria-label="Agregar nueva tarea"
-          className="fixed bottom-20 right-5 w-14 h-14 rounded-full bg-[#E07A5F] text-white text-3xl flex items-center justify-center shadow-lg active:scale-95 transition-transform z-20"
-        >
-          +
-        </button>
-      )}
-
-      <AddTaskModal
-        key={tareaEditando ? tareaEditando.id : modalAbierto ? 'nueva' : 'cerrado'}
-        estaAbierto={modalAbierto}
-        onCerrar={cerrarModal}
-        onGuardarTarea={guardarTarea}
-        tareaAEditar={tareaEditando}
-      />
-
-      <BottomNav vistaActiva={vistaActiva} onCambiarVista={setVistaActiva} />
+        <BottomNav vistaActiva={vistaActiva} onCambiarVista={setVistaActiva} />
+      </div>
     </div>
   );
 }

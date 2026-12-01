@@ -1,0 +1,108 @@
+import { IconoGotas, IconoMedicacion, IconoComida } from './Icons';
+
+function TaskCard({ tarea, onToggle }) {
+  const categoriasConfig = {
+    gotas: {
+      Icono: IconoGotas,
+      label: 'Gotas',
+      colorIcono: 'text-[#E07A5F]',
+    },
+    medicacion: {
+      Icono: IconoMedicacion,
+      label: 'Medicación',
+      colorIcono: 'text-[#3D352E]/75',
+    },
+    comida: {
+      Icono: IconoComida,
+      label: 'Comida',
+      colorIcono: 'text-[#81B29A]',
+    },
+  };
+
+  const cat = categoriasConfig[tarea.categoria] || {
+    Icono: IconoMedicacion,
+    label: tarea.categoria,
+    colorIcono: 'text-[#3D352E]/75',
+  };
+  const IconoCat = cat.Icono;
+
+  return (
+    <div className="relative">
+      <span
+        className={`absolute -left-[19px] top-6 w-3 h-3 rounded-full border-2 border-[#FAF7F2] transition-colors ${
+          tarea.completado ? 'bg-[#81B29A]' : 'bg-[#E07A5F]'
+        }`}
+      />
+
+      <div
+        className={`p-4 rounded-2xl border transition-colors ${
+          tarea.completado
+            ? 'bg-[#81B29A]/15 border-[#81B29A]/30'
+            : 'bg-[#F2ECE1] border-[#3D352E]/5'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span
+                className={`text-base font-bold ${
+                  tarea.completado
+                    ? 'text-[#3D352E]/50 line-through'
+                    : 'text-[#3D352E]'
+                }`}
+              >
+                {tarea.hora}
+              </span>
+
+              {tarea.completado && tarea.horaCompletado && (
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#81B29A] text-white">
+                  ✓ Dado a las {tarea.horaCompletado}
+                </span>
+              )}
+            </div>
+
+            <h3 className="text-base font-semibold text-[#3D352E] mt-1">
+              {tarea.titulo}
+            </h3>
+
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#FAF7F2] text-[#3D352E]/85 mt-1.5">
+              <IconoCat className={`w-3.5 h-3.5 ${cat.colorIcono}`} />
+              <span>{cat.label}</span>
+            </span>
+
+            {tarea.detalle && (
+              <p className="text-xs text-[#3D352E]/75 mt-2 leading-relaxed">
+                {tarea.detalle}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col items-center shrink-0">
+            {tarea.completado ? (
+              <button
+                onClick={onToggle}
+                className="flex flex-col items-center gap-1 group"
+              >
+                <span className="w-11 h-11 rounded-full bg-[#81B29A] text-white flex items-center justify-center text-lg shadow-sm group-active:scale-95 transition-transform">
+                  ✓
+                </span>
+                <span className="text-[11px] text-[#3D352E]/60 underline">
+                  Desmarcar
+                </span>
+              </button>
+            ) : (
+              <button
+                onClick={onToggle}
+                className="px-4 py-2.5 rounded-full bg-[#E07A5F] text-white text-sm font-semibold shadow-sm active:scale-95 transition-transform"
+              >
+                ✓ Dado
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default TaskCard;

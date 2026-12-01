@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
 import logoIsis from './assets/logo-isis.png';
+import logoIsisLengua from './assets/logo-isis-lengua.jpg';
 import TimelineList from './components/TimelineList';
 import AddTaskModal from './components/AddTaskModal';
 import BottomNav from './components/BottomNav';
@@ -11,6 +12,7 @@ const socket = io(URL_BASE);
 function App() {
   const [tareas, setTareas] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [mostrarLengua, setMostrarLengua] = useState(false);
   const [vistaActiva, setVistaActiva] = useState('hoy');
   const [modalAbierto, setModalAbierto] = useState(false);
   const [tareaEditando, setTareaEditando] = useState(null);
@@ -18,7 +20,11 @@ function App() {
   useEffect(() => {
     const cargarTareas = async () => {
       try {
-        const res = await fetch(`${URL_BASE}/api/tareas`);
+        const esperaMinima = new Promise((resolve) => setTimeout(resolve, 2500));
+        const [res] = await Promise.all([
+          fetch(`${URL_BASE}/api/tareas`),
+          esperaMinima,
+        ]);
         const data = await res.json();
         setTareas(data);
       } catch (error) {
@@ -61,6 +67,16 @@ function App() {
       socket.off('tarea_eliminada');
     };
   }, []);
+
+  useEffect(() => {
+    if (!cargando) return;
+
+    const timer = setTimeout(() => {
+      setMostrarLengua(true);
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [cargando]);
 
   const toggleTarea = async (id) => {
     const tarea = tareas.find((t) => t.id === id);
@@ -135,15 +151,33 @@ function App() {
   if (cargando) {
     return (
       <div className="min-h-screen bg-[#FAF7F2] flex flex-col items-center justify-center p-6 text-center">
-        <img
-          src={logoIsis}
-          alt="Logo Rutina de Isis"
-          className="w-24 h-24 rounded-full object-cover shadow-md animate-pulse"
-        />
-        <h2 className="mt-4 text-xl font-bold text-[#3D352E]">
+        <div
+          className={`relative w-64 h-64 sm:w-72 sm:h-72 rounded-full shadow-xl overflow-hidden border-4 border-[#F2ECE1] transition-transform duration-1000 ease-out ${
+            mostrarLengua ? 'scale-[1.03]' : 'scale-100'
+          }`}
+        >
+          <img
+            src={logoIsis}
+            alt="Logo Rutina de Isis"
+            className="w-full h-full object-cover"
+          />
+          <img
+            src={logoIsisLengua}
+            alt="Isis sacando la lengua"
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ease-in-out ${
+              mostrarLengua ? 'opacity-100' : 'opacity-0'
+            }`}
+          />
+        </div>
+
+        <h2 className="mt-6 text-2xl font-bold text-[#3D352E] tracking-tight">
           Rutina de Isis
         </h2>
-        <p className="mt-1 text-xs text-[#3D352E]/60">
+
+        <div className="mt-4 w-40 h-1.5 bg-[#F2ECE1] rounded-full overflow-hidden">
+          <div className="h-full bg-[#E07A5F] rounded-full animate-pulse w-2/3 mx-auto" />
+        </div>
+        <p className="mt-2 text-xs text-[#3D352E]/60 font-medium">
           Cargando tareas...
         </p>
       </div>

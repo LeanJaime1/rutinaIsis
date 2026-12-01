@@ -7,15 +7,24 @@ import pg from 'pg';
 
 const { Pool } = pg;
 
+const allowedOrigins = [
+  'https://frontend-six-tau-94.vercel.app',
+  'http://localhost:5173',
+];
+
 const app = express();
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
   cors: {
-    origin: '*', // Más adelante lo restringimos a https://rutina-isis.vercel.app
+    origin: allowedOrigins,
   },
 });
 
-app.use(cors());
+app.use(
+  cors({
+    origin: allowedOrigins,
+  })
+);
 app.use(express.json());
 
 // Conexión a PostgreSQL en Supabase

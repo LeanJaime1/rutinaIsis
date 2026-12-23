@@ -143,7 +143,12 @@ const enviarPushATodos = async (
 app.get("/api/tareas", async (req, res) => {
   try {
     await reiniciarTareasSiCambioDia();
-    const result = await pool.query("SELECT * FROM tareas ORDER BY hora ASC");
+    const result = await pool.query(`
+      SELECT * FROM tareas
+      ORDER BY
+        CASE WHEN hora = '00:00' THEN 1 ELSE 0 END ASC,
+        hora ASC
+    `);
     res.json(result.rows);
   } catch (error) {
     console.error("Error al consultar tareas:", error);

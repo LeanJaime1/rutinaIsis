@@ -107,7 +107,7 @@ function TaskCard({ tarea, onToggle, onEditar, onEliminar }) {
                 className="flex flex-col items-center gap-1 group"
               >
                 <span className="w-11 h-11 rounded-full bg-[#81B29A] text-white flex items-center justify-center text-lg shadow-sm group-active:scale-95 transition-transform">
-                  ✓
+                  ✓ Dado
                 </span>
                 <span className="text-[11px] text-[#3D352E]/60 underline">
                   Desmarcar
@@ -116,9 +116,9 @@ function TaskCard({ tarea, onToggle, onEditar, onEliminar }) {
             ) : (
               <button
                 onClick={onToggle}
-                className="px-4 py-2.5 rounded-full bg-[#E07A5F] text-white text-sm font-semibold shadow-sm active:scale-95 transition-transform"
+                className="px-4 py-2.5 rounded-full bg-red-500 text-white text-sm font-semibold shadow-sm active:scale-95 transition-transform"
               >
-                ✓ Dado
+                Pendiente
               </button>
             )}
           </div>

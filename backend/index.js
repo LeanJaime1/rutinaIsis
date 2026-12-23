@@ -48,6 +48,25 @@ const pool = new Pool({
   },
 });
 
+const obtenerFechaHoyArgentina = () => {
+  return new Date().toLocaleDateString("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+  }); // Devuelve "YYYY-MM-DD"
+};
+
+const reiniciarTareasSiCambioDia = async () => {
+  const hoy = obtenerFechaHoyArgentina();
+  await pool.query(
+    `UPDATE tareas
+     SET completado = false,
+         hora_completado = NULL,
+         fecha_completada = NULL
+     WHERE completado = true
+       AND (fecha_completada IS NULL OR fecha_completada < $1)`,
+    [hoy],
+  );
+};
+
 const inicializarTablas = async () => {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS suscripciones (
@@ -65,6 +84,11 @@ const inicializarTablas = async () => {
       texto TEXT NOT NULL,
       creado_en TIMESTAMP DEFAULT NOW()
     );
+  `);
+
+  await pool.query(`
+    ALTER TABLE tareas
+    ADD COLUMN IF NOT EXISTS fecha_completada DATE;
   `);
 };
 
@@ -118,6 +142,7 @@ const enviarPushATodos = async (
 
 app.get("/api/tareas", async (req, res) => {
   try {
+    await reiniciarTareasSiCambioDia();
     const result = await pool.query("SELECT * FROM tareas ORDER BY hora ASC");
     res.json(result.rows);
   } catch (error) {
@@ -148,11 +173,12 @@ app.post("/api/tareas", async (req, res) => {
 app.patch("/api/tareas/:id", async (req, res) => {
   const { id } = req.params;
   const { completado, horaCompletado } = req.body;
+  const fechaCompletada = completado ? obtenerFechaHoyArgentina() : null;
 
   try {
     const result = await pool.query(
-      "UPDATE tareas SET completado = $1, hora_completado = $2 WHERE id = $3 RETURNING *",
-      [completado, horaCompletado, id],
+      "UPDATE tareas SET completado = $1, hora_completado = $2, fecha_completada = $3 WHERE id = $4 RETURNING *",
+      [completado, completado ? horaCompletado : null, fechaCompletada, id],
     );
 
     if (result.rows.length === 0) {
@@ -286,6 +312,8 @@ app.delete("/api/eventos/:id", async (req, res) => {
 
 app.get("/api/chequear-notificaciones", async (req, res) => {
   try {
+    await reiniciarTareasSiCambioDia();
+
     const ahora = new Date(
       new Date().toLocaleString("en-US", {
         timeZone: "America/Argentina/Buenos_Aires",

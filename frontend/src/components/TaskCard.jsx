@@ -103,11 +103,13 @@ function TaskCard({ tarea, onToggle, onEditar, onEliminar }) {
           <div className="flex flex-col items-center shrink-0">
             {tarea.completado ? (
               <button
+                type="button"
                 onClick={onToggle}
                 className="flex flex-col items-center gap-1 group"
               >
-                <span className="w-11 h-11 rounded-full bg-[#81B29A] text-white flex items-center justify-center text-lg shadow-sm group-active:scale-95 transition-transform">
-                  ✓ Dado
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#81B29A] text-white text-sm font-semibold whitespace-nowrap shadow-sm group-active:scale-95 transition-transform">
+                  <span>✓</span>
+                  <span>Dado</span>
                 </span>
                 <span className="text-[11px] text-[#3D352E]/60 underline">
                   Desmarcar
@@ -115,10 +117,24 @@ function TaskCard({ tarea, onToggle, onEditar, onEliminar }) {
               </button>
             ) : (
               <button
+                type="button"
                 onClick={onToggle}
-                className="px-4 py-2.5 rounded-full bg-red-500 text-white text-sm font-semibold shadow-sm active:scale-95 transition-transform"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-red-500 text-white text-sm font-semibold whitespace-nowrap shadow-sm active:scale-95 transition-transform"
               >
-                Pendiente
+                <svg
+                  className="w-4 h-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                <span>Pendiente</span>
               </button>
             )}
           </div>
